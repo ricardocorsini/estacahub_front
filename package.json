@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test",
-    "verify:cad": "node scripts/gerar-fixture-dxf.mjs && python scripts/verificar_dxf.py"
+    "verify:cad": "node scripts/gerar-fixture-dxf.mjs && python scripts/verificar_dxf.py",
+    "test:e2e:carga-real": "python tests/integracao/executar.py"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.0",

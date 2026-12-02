@@ -81,3 +81,26 @@ Em **Relatórios**, selecione uma ou todas as estacas e sondagens, ajuste os cri
 | JSON | Contrato de intercâmbio `estacahub-relatorio` 1.0.0. O [JSON Schema](public/schemas/relatorio-v1.json) usa o padrão 2020-12. |
 
 No JSON, associe `analises[].estacaId` e `sondagemId` aos registros dos vetores exportados. `cotaAtendeM` é a maior cota amostrada em que os dois métodos alcançam a carga prevista positiva. Quando o campo é nulo, o memorial mostra a cota mais profunda calculada. Pares com erro de perfil têm `estado: "indisponivel"`, código e mensagem. Falhas de sessão ou comunicação interrompem a preparação. Em obras sem pares, as saídas contêm os cadastros disponíveis. Cotas e profundidades estão em metros, diâmetros em centímetros e as unidades de força constam nos campos. Valores ausentes usam `null`.
+
+## Teste de carga admissível com API real
+
+Na raiz do frontend, use `npm run test:e2e:carga-real` para conferir a tela em Chromium com a FastAPI e um PostgreSQL temporário. O teste compara as cotas de 9, 8 e 7 m com os dois métodos do [caso-padrão interno v1](https://github.com/ricardocorsini/estacahub_back/tree/02c80c98bdacce289ee2b4b95107525bb6b93370/tests/referencias/carga_admissivel_v1). Na cota de 8 m, verifica também a troca de tf para kN, o critério governante e as resistências de ponta e fuste no memorial. As comparações usam os valores do CSV arredondados a duas casas, como na interface.
+
+### Preparação local ou em CI (Linux)
+
+Use Node compatível com o Vite do projeto, Python compatível com o backend e os binários de servidor PostgreSQL `initdb` e `pg_ctl` no PATH. Execute com um usuário comum do sistema, como exige o `initdb`. O Git do backend precisa conter o commit do caso-padrão vinculado acima. O teste lê os arquivos dessa revisão e executa a API da árvore de trabalho atual.
+
+```bash
+# Na raiz de estacahub_front, com o backend clonado ao lado.
+export ESTACAHUB_BACK=../estacahub_back
+python -m venv "$ESTACAHUB_BACK/.venv"
+source "$ESTACAHUB_BACK/.venv/bin/activate"
+python -m pip install -r "$ESTACAHUB_BACK/requirements.txt"
+npm ci
+npx playwright install --with-deps chromium
+npm run test:e2e:carga-real
+```
+
+Em distribuições que instalam os utilitários do PostgreSQL fora do PATH, inclua o diretório indicado por `pg_config --bindir`. Em um checkout raso do backend, obtenha a referência com `git -C "$ESTACAHUB_BACK" fetch origin 02c80c98bdacce289ee2b4b95107525bb6b93370`.
+
+A cada execução, o comando cria um cluster em diretório temporário, escolhe uma porta local para o banco, inicia a API em `127.0.0.1:8186` e o frontend em `127.0.0.1:5186`. As duas portas HTTP precisam estar livres. A conta, a obra, a estaca e a sondagem são criadas pelas rotas reais no banco do teste. Ao fim da execução, inclusive em falha de asserção, o cluster é encerrado e os dados são removidos. A suíte habitual com API simulada continua disponível em `npm run test:e2e`.

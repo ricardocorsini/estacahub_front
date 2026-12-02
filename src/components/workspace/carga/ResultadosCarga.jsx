@@ -74,7 +74,7 @@ function CotaAnalisada({ resultado, ponto, unidade, onSelecionar, onMemorial }) 
           const metodo = ponto[chave];
           const atende = metodo.cargaAdmissivelFinalTf >= resultado.cargaPrevistaTf;
           return (
-            <div className={`carga-metodo-resumo carga-metodo-${classe}`} key={chave}>
+            <div className={`carga-metodo-resumo carga-metodo-${classe}`} key={chave} role="group" aria-label={nome}>
               <h3>{nome}</h3>
               <strong>{textoCarga(cargaFinal(metodo, unidade), unidade)}</strong>
               <small>{CRITERIOS_GOVERNANTES[metodo.criterioGovernante]}</small>
