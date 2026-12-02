@@ -8,6 +8,29 @@ import {
   obterFamiliaSolo,
 } from "../../components/workspace/sondagens/soloConfig";
 import { sondagensService } from "../../services/sondagensService";
+import { numero } from "../../utils/estacas";
+
+function calcularCota(cotaBoca, profundidade) {
+  const boca = numero(cotaBoca);
+  const prof = numero(profundidade);
+  return boca === null || prof === null ? null : boca - prof;
+}
+
+function cotaAposEdicao(leitura, bocaAnterior, novaBoca, novaProfundidade) {
+  const nova = calcularCota(novaBoca, novaProfundidade);
+  if (nova !== null) return nova.toFixed(2);
+
+  // Ao apagar uma referência, limpe apenas a cota que a antiga referência explica.
+  // O editor usa duas casas e o banco também contém cotas com três casas.
+  const anterior = calcularCota(bocaAnterior, leitura.profundidade);
+  if (anterior !== null) {
+    const salva = numero(leitura.cota);
+    if (salva === Number(anterior.toFixed(2)) || salva === Number(anterior.toFixed(3))) {
+      return "";
+    }
+  }
+  return leitura.cota;
+}
 
 const criarCabecalhoVazio = () => ({
   cotaBoca: "",
@@ -201,13 +224,10 @@ function SondagensDaObra({ obraId }) {
       let novasLeituras = sondagem.leituras;
 
       if (name === "cotaBoca") {
-        const novaCotaBoca = Number(value);
-        if (Number.isFinite(novaCotaBoca)) {
-          novasLeituras = sondagem.leituras.map((leitura) => ({
-            ...leitura,
-            cota: (novaCotaBoca - Number(leitura.profundidade || 0)).toFixed(2),
-          }));
-        }
+        novasLeituras = sondagem.leituras.map((leitura) => ({
+          ...leitura,
+          cota: cotaAposEdicao(leitura, sondagem.dadosCabecalho.cotaBoca, value, leitura.profundidade),
+        }));
       }
 
       return {
@@ -233,16 +253,12 @@ function SondagensDaObra({ obraId }) {
         }
 
         if (field === "profundidade") {
-          const cotaBoca = Number(sondagem.dadosCabecalho.cotaBoca);
-          const profundidade = Number(value);
+          const boca = sondagem.dadosCabecalho.cotaBoca;
 
           return {
             ...leitura,
             profundidade: value,
-            cota:
-              Number.isFinite(cotaBoca) && Number.isFinite(profundidade)
-                ? (cotaBoca - profundidade).toFixed(2)
-                : leitura.cota,
+            cota: cotaAposEdicao(leitura, boca, boca, value),
           };
         }
 
@@ -251,67 +267,20 @@ function SondagensDaObra({ obraId }) {
     }));
   };
 
-  const adicionarLeitura = () => {
+  const adicionarLeitura = (origem) => {
     atualizarSondagemAtiva((sondagem) => {
-      const ultimaProfundidade = sondagem.leituras.length
-        ? Math.max(
-            ...sondagem.leituras.map(
-              (leitura) => Number(leitura.profundidade) || 0
-            )
-          )
-        : 0;
-      const novaProfundidade = ultimaProfundidade + 1;
-      const cotaBoca = Number(sondagem.dadosCabecalho.cotaBoca);
-
-      const novaLeitura = {
+      const profundidades = sondagem.leituras.map((leitura) => numero(leitura.profundidade) ?? 0);
+      const profundidade = Math.max(0, ...profundidades) + 1;
+      const cota = calcularCota(sondagem.dadosCabecalho.cotaBoca, profundidade);
+      const leitura = {
         id: Date.now(),
-        profundidade: novaProfundidade,
-        cota: Number.isFinite(cotaBoca)
-          ? (cotaBoca - novaProfundidade).toFixed(2)
-          : "",
-        nspt: "",
-        solo: "",
-        familia: "",
+        profundidade,
+        cota: cota?.toFixed(2) ?? "",
+        nspt: origem?.nspt ?? "",
+        solo: origem?.solo ?? "",
+        familia: origem?.familia ?? "",
       };
-
-      return {
-        ...sondagem,
-        leituras: [...sondagem.leituras, novaLeitura],
-      };
-    });
-  };
-
-  const duplicarLeitura = (idBase) => {
-    atualizarSondagemAtiva((sondagem) => {
-      const leituraBase = sondagem.leituras.find(
-        (leitura) => leitura.id === idBase
-      );
-      if (!leituraBase) return sondagem;
-
-      const ultimaProfundidade = sondagem.leituras.length
-        ? Math.max(
-            ...sondagem.leituras.map(
-              (leitura) => Number(leitura.profundidade) || 0
-            )
-          )
-        : 0;
-      const novaProfundidade = ultimaProfundidade + 1;
-      const cotaBoca = Number(sondagem.dadosCabecalho.cotaBoca);
-
-      return {
-        ...sondagem,
-        leituras: [
-          ...sondagem.leituras,
-          {
-            ...leituraBase,
-            id: Date.now(),
-            profundidade: novaProfundidade,
-            cota: Number.isFinite(cotaBoca)
-              ? (cotaBoca - novaProfundidade).toFixed(2)
-              : "",
-          },
-        ],
-      };
+      return { ...sondagem, leituras: [...sondagem.leituras, leitura] };
     });
   };
 
@@ -567,7 +536,7 @@ function SondagensDaObra({ obraId }) {
               </div>
               <button
                 type="button"
-                onClick={adicionarLeitura}
+                onClick={() => adicionarLeitura()}
                 className="flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-slate-700"
               >
                 <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -653,7 +622,7 @@ function SondagensDaObra({ obraId }) {
                           <div className="flex items-center justify-center gap-1">
                             <button
                               type="button"
-                              onClick={() => duplicarLeitura(leitura.id)}
+                              onClick={() => adicionarLeitura(leitura)}
                               className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
                               title="Duplicar leitura"
                             >

@@ -9,7 +9,7 @@ const frontendURL = "http://127.0.0.1:5186";
 const apiURL = "http://127.0.0.1:8186/api";
 export default defineConfig({
   testDir: ".",
-  testMatch: "carga-real.spec.js",
+  testMatch: ["carga-real.spec.js", "sondagens-cotas.spec.js"],
   workers: 1,
   metadata: { apiURL },
   outputDir: "../../test-results/carga-real",
